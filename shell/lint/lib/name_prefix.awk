@@ -7,6 +7,10 @@
 # sitting in the root itself takes its path from its own name, and
 # interpreter/ is one module. library_root.awk names the roots and keys a
 # path, and is loaded ahead of this file.
+# A directory with no barrel of its own is not a module: its files belong
+# to the nearest directory above it that has one, and take that directory's
+# path. A file with no barrel anywhere above it keeps its own directory's
+# path.
 # A private name begins with __ and then that path; a public name begins
 # with the path alone. The import barrel's stem is one constant here, and a
 # function's variables take the path and then the function's own name.
@@ -15,6 +19,46 @@
 # never a segment of a name.
 function barrel_stem() {
   return "api"
+}
+
+# True when the directory DIRECTORY, a path on disk, has a barrel in it.
+function has_barrel(directory, __barrel, __line, __status) {
+  if (!(directory in barrel_found)) {
+    __barrel = directory "/" barrel_stem() ".sh"
+    __status = (getline __line < __barrel)
+    close(__barrel)
+    barrel_found[directory] = (__status >= 0)
+  }
+  return barrel_found[directory]
+}
+
+# The directory on disk that REST, the path of the file being read under
+# its library root, is relative to.
+function library_home(rest) {
+  if (FILENAME == rest) {
+    return "."
+  }
+  return substr(FILENAME, 1, length(FILENAME) - length(rest) - 1)
+}
+
+# The directory of the module that owns the file at REST, a path under a
+# library root: the nearest directory, from the file's own upward, that
+# has a barrel. The file's own directory when none has.
+#
+#     module_directory("silt/plumbing/get.sh")  ->  "silt"
+#     module_directory("silt/porcelain/get.sh") ->  "silt/porcelain"
+function module_directory(rest, __own, __directory, __home) {
+  __own = rest
+  sub(/\/[^\/]+$/, "", __own)
+  __home = library_home(rest)
+  __directory = __own
+  while (!has_barrel(__home "/" __directory)) {
+    if (__directory !~ /\//) {
+      return __own
+    }
+    sub(/\/[^\/]+$/, "", __directory)
+  }
+  return __directory
 }
 
 # The private-name prefix KEY's module binds under, or nothing when KEY is
@@ -40,8 +84,7 @@ function module_prefix(key, __rest, __dir, __base) {
     gsub(/-/, "_", __base)
     return "__" __base "__"
   }
-  __dir = __rest
-  sub(/\/[^\/]+$/, "", __dir)
+  __dir = module_directory(__rest)
   gsub(/-/, "_", __dir)
   gsub(/\//, "__", __dir)
   return "__" __dir "__"
