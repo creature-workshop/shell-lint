@@ -106,3 +106,15 @@ consumer() {
   assert_failure
   assert_output --partial "short.sh:1: private name __areas__REACHING does not begin with __demo__"
 }
+
+@test "lint__checks__shell__private_name__run: a file in a directory with no barrel carries the path of the nearest directory above it that has one" {
+  __c="$(consumer)"
+  @obj __opts
+
+  PROJ="$__c" run lint__checks__shell__private_name__run "$__opts" "$__c/shell/kit/plumbing/verb.sh"
+
+  assert_failure
+  refute_output --partial "verb.sh:1:"
+  refute_output --partial "verb.sh:2:"
+  assert_output --partial "verb.sh:5:"
+}

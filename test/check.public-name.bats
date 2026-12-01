@@ -107,3 +107,24 @@ consumer() {
   assert_success
   assert_output ""
 }
+
+@test "lint__checks__shell__public_name__run: a file in a directory with no barrel carries the path of the nearest directory above it that has one" {
+  __c="$(consumer)"
+  @obj __opts
+
+  PROJ="$__c" run lint__checks__shell__public_name__run "$__opts" "$__c/shell/kit/plumbing/verb.sh"
+
+  assert_failure
+  refute_output --partial "verb.sh:1:"
+  assert_output --partial "verb.sh:5: public name plumbing__verb does not begin with kit__"
+}
+
+@test "lint__checks__shell__public_name__run: a directory with a barrel of its own is a segment of the path" {
+  __c="$(consumer)"
+  @obj __opts
+
+  PROJ="$__c" run lint__checks__shell__public_name__run "$__opts" "$__c/shell/kit/porcelain/read.sh"
+
+  assert_failure
+  assert_output --partial "read.sh:1: public name kit__read does not begin with kit__porcelain__"
+}

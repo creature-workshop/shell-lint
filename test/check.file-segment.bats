@@ -71,3 +71,14 @@ consumer() {
   assert_output --partial "latest.sh:1: name demo__latest_read spells latest, its file, with one underscore; the file is a segment, so the name begins demo__latest__"
   refute_output --partial "latest.sh:2:"
 }
+
+@test "lint__checks__shell__file_segment__run: a file in a directory with no barrel is judged by the path of the nearest directory above it that has one" {
+  __c="$(consumer)"
+  @obj __opts
+
+  PROJ="$__c" run lint__checks__shell__file_segment__run "$__opts" "$__c/shell/kit/plumbing/latest.sh"
+
+  assert_failure
+  assert_output --partial "latest.sh:1: name kit__latest_read spells latest, its file, with one underscore; the file is a segment, so the name begins kit__latest__"
+  refute_output --partial "latest.sh:5:"
+}
