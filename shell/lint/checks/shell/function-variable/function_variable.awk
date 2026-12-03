@@ -24,15 +24,15 @@ function is_allowed(line) {
 # The function LINE defines, or nothing when it defines none. A definition
 # is `name()` or `function name` at the start of the line.
 function defined_function(line, __name) {
-  if (match(line, /^[ \t]*function[ \t]+[A-Za-z_@][A-Za-z0-9_@]*/)) {
+  if (match(line, re_function_keyword)) {
     __name = substr(line, RSTART, RLENGTH)
-    sub(/^[ \t]*function[ \t]+/, "", __name)
+    sub(re_function_keyword_prefix, "", __name)
     return __name
   }
-  if (match(line, /^[ \t]*[A-Za-z_@][A-Za-z0-9_@]*[ \t]*\(\)/)) {
+  if (match(line, re_function_parens)) {
     __name = substr(line, RSTART, RLENGTH)
-    sub(/^[ \t]*/, "", __name)
-    sub(/[ \t]*\(\)$/, "", __name)
+    sub(re_leading_blank, "", __name)
+    sub(re_trailing_parens, "", __name)
     return __name
   }
   return ""
@@ -77,6 +77,31 @@ function without_comment(line, __text) {
   return __text
 }
 
+# True when CHAR is a backslash and no quote is open.
+function is_escape_outside_quote(quote, char) {
+  return (quote == "" && char == "\\")
+}
+
+# True when no quote is open and CHAR is a single or double quote.
+function is_opening_quote(quote, char) {
+  return (quote == "" && (char == "'" || char == "\""))
+}
+
+# True when a double quote is open and CHAR is a backslash.
+function is_escape_in_double_quote(quote, char) {
+  return (quote == "\"" && char == "\\")
+}
+
+# True when CHAR is the quote that is open.
+function is_closing_quote(quote, char) {
+  return (quote != "" && char == quote)
+}
+
+# True when a quote is open.
+function is_inside_quote(quote) {
+  return (quote != "")
+}
+
 # LINE with quoted text replaced by spaces, so a word inside a string is not
 # a name. The unquoted characters stay where they are. A backslash escapes
 # the next character, and a quote ends at its pair.
@@ -87,29 +112,29 @@ function unquoted(line, __i, __n, __c, __q, __out) {
   __i = 1
   while (__i <= __n) {
     __c = substr(line, __i, 1)
-    if (__q == "" && __c == "\\") {
+    if (is_escape_outside_quote(__q, __c)) {
       __out = __out " "
       __i++
       if (__i <= __n) {
         __out = __out " "
         __i++
       }
-    } else if (__q == "" && (__c == "'" || __c == "\"")) {
+    } else if (is_opening_quote(__q, __c)) {
       __q = __c
       __out = __out " "
       __i++
-    } else if (__q == "\"" && __c == "\\") {
+    } else if (is_escape_in_double_quote(__q, __c)) {
       __out = __out " "
       __i++
       if (__i <= __n) {
         __out = __out " "
         __i++
       }
-    } else if (__q != "" && __c == __q) {
+    } else if (is_closing_quote(__q, __c)) {
       __q = ""
       __out = __out " "
       __i++
-    } else if (__q != "") {
+    } else if (is_inside_quote(__q)) {
       __out = __out " "
       __i++
     } else {
@@ -198,6 +223,16 @@ function remember_line(line) {
 # Judges one stored line.
 function judge_stored(at) {
   judge_line(stored_file[at], stored_line[at], stored_text[at])
+}
+
+# Patterns a function definition matches. A definition is `function name` or
+# `name()` at the start of the line.
+BEGIN {
+  re_function_keyword = "^[ \t]*function[ \t]+[A-Za-z_@][A-Za-z0-9_@]*"
+  re_function_keyword_prefix = "^[ \t]*function[ \t]+"
+  re_function_parens = "^[ \t]*[A-Za-z_@][A-Za-z0-9_@]*[ \t]*\\(\\)"
+  re_leading_blank = "^[ \t]*"
+  re_trailing_parens = "[ \t]*\\(\\)$"
 }
 
 FNR == 1 {
