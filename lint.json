@@ -9,7 +9,8 @@
     "argv-accumulation",
     "spelling-tests",
     "private-name",
-    "private-file"
+    "private-file",
+    "blank-after"
   ],
   "decisions": {
     "form": "one-page"
